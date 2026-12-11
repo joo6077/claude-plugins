@@ -1,6 +1,6 @@
 ---
 name: bambu-model
-description: 출력할 부품을 새로 그리거나 원본 설계 파일(f3d)의 치수를 바꿔 STL 을 만든다. 새 부품은 전역 python3 의 CadQuery 로 코드로 그리고 그림으로 모양을 확인한다. 원본 f3d 는 퓨전 360 추가 기능을 잠깐 깔아 매개변수를 바꾸고 몸체마다 STL 과 구멍 크기 보고를 낸다. 끝나면 출력 설정은 /bambu-print-profile 로 넘긴다. "부품 모델링", "STL 만들어줘", "부품 새로 그려줘", "f3d 치수 바꿔줘", "퓨전 원본 수정", "CadQuery" 같은 요청 시 트리거. 출력 설정(process · filament JSON)만 필요하면 트리거 X — /bambu-print-profile 을 쓴다.
+description: 출력할 부품을 새로 그리거나 원본 설계 파일(f3d)의 치수를 바꿔 STL 을 만든다. 새 부품은 전역 python3 의 CadQuery 로 코드로 그리고 그림으로 모양을 확인한다. 원본 f3d 는 퓨전 360 추가 기능을 잠깐 깔아 매개변수를 바꾸고 몸체마다 STL 과 구멍 크기 보고를 낸다. 제품에 맞춘 받침 · 거치대는 제품 이름으로 설명서 치수 도면 · FCC 외관 사진 · 이미 올라온 맞춤 모델을 먼저 찾아 그 모양을 따른다. 끝나면 출력 설정은 /bambu-print-profile 로 넘긴다. "제품에 맞춘 받침", "제품 거치대 만들어줘", "부품 모델링", "STL 만들어줘", "부품 새로 그려줘", "f3d 치수 바꿔줘", "퓨전 원본 수정", "CadQuery" 같은 요청 시 트리거. 출력 설정(process · filament JSON)만 필요하면 트리거 X — /bambu-print-profile 을 쓴다.
 user-invocable: true
 ---
 
@@ -55,6 +55,9 @@ user-invocable: true
     출력 중 멈추고 넣는 자석은 `/bambu-print-profile` 의 `references/failure-recipes.md` §6 을 따른다.
 15. **원래 파일은 덮지 않고 새 이름으로 낸다.** STL · STEP · 3mf 모두 고칠 때마다 판 번호나 바뀐 점을 이름에 붙인다(예: `13d_헤드셋걸이_한몸` → `13e_헤드셋걸이_한몸_뒤정리`).
     사용자가 이전 판과 나란히 비교하고 되돌아갈 수 있어야 한다.
+16. **제품에 맞춘 받침은 모양을 짐작으로 그리지 말고, 치수마다 어디서 얻었는지 출처를 적는다.** 대충 네모 홈이나 기억 속 치수로 그리면
+    케이블 · 플러그 머리 · 다리 자리가 안 맞는다. `### 1-1. 제품 모양 찾기` 차례대로 실제 자료를 먼저 찾고, 끝까지 못 찾은 치수는 그림 제목과 설명에 「짐작」 이라고 표시한다.
+    실측(2026-12-11 서랍 그리드 세션): 네모 홈 시안에 「모양에 딱 맞춰야지」 · 「충전기도 선 모양이랑 잭 헤더 맞춰야 하고」 를 들었다.
 
 ## Process
 
@@ -66,14 +69,28 @@ bash "<이 스킬 폴더>/scripts/ensure-cadquery.sh"
 
 `있음: CadQuery <판>` 이면 그대로 쓰고, 없으면 이 스크립트가 `python3 -m pip install` 로 깐다. 종료 코드 1 이면 출력된 import 오류를 사용자에게 보인다.
 
+### 1-1. 제품 모양 찾기
+
+특정 제품을 올리거나 꽂는 받침(그리드 상자 홈 · 거치대)을 그릴 때, 제품 이름으로 실제 모양 · 치수 자료를 찾는다. 아래 차례로 찾고, 앞 출처에서 바닥 모양까지 얻으면 거기서 멈춘다.
+명령 · 막히는 자리 · 크롬으로 받는 법은 `references/product-shape-sources.md` 에 있다.
+
+1. 제조사 설명서 · 자료(사용 설명서 PDF · 안전 안내서 · 데이터시트)의 치수 도면 — 「Dimensions」 쪽을 찾아 그림으로 뽑고 공식 치수로 축척을 맞춘다.
+2. FCC(미국 전파 인증) 외관 사진 — `fccid.io` 의 External Photos 는 자 위에 놓고 찍은 사진이 많다. 셸에서는 막혀 크롬으로 받는다.
+3. GrabCAD(`grabcad.com`) 제품 CAD — 제조사나 사용자가 올린 실제 설계 파일. 내려받기는 로그인한 크롬으로 한다.
+4. MakerWorld · Printables · Thingiverse 에 이미 올라온 그 제품 맞춤 모델 — `scripts/model-search.sh "<제품 이름>"` 으로 MakerWorld · Printables 를 한 번에 찾고, 고른 모델은 크롬 내려받기 버튼으로 받아 제품이 앉는 면을 잰다.
+5. 그래도 없으면 사용자에게 자를 대고 위에서 찍은 바닥 사진(필요하면 옆 사진)을 부탁한다.
+
+- 크롬 도구(`mcp__claude-in-chrome__*`)는 셸이 막힌 자리에만 쓴다 — 검색은 셸이 된다.
+- 찾은 출처 · 쪽 번호 · 모델 번호를 작업 폴더 메모에 남기고, 시안 그림에도 치수마다 출처를 적는다.
+
 ### 2. 새 부품 그리기 (CadQuery)
 
 0. 걸거나 올릴 물건의 치수 · 무게부터 정한다 — 신발이면 여러 켤레의 길이 · 폭 · 굽 높이, 쟁반이면 올릴 폰 · 지갑 · 이어폰 크기.
    이 단계를 건너뛰었다가 신발 걸이에서 「너무 좁다」 · 「깊이가 필요할 듯, 신발들 분석해 봐」 를 들었다 (2026-11 옷걸이 세션).
    그다음 참고 모델을 찾는다. 같은 쓰임새의 모델을 MakerWorld · Printables · Thingiverse 에서 인기순(좋아요 · 만든 사람 수)으로 모아
    그림마다 번호를 붙여 한 장으로 보이고, 사용자가 번호로 고르게 한다. 고른 모델이 있으면 내려받아 단면 · 치수를 재서 따른다 — 짐작으로 다시 그리지 않는다.
-   - MakerWorld 는 자동 접속이 막힌다. `https://3dfinder.io/model/makerworld/<모델 번호>` 쪽의 og:image 그림과 좋아요 수를 쓴다.
-   - Printables 는 `https://api.printables.com/graphql` 의 `searchPrints2` 를 `ordering: makes_count` 로 부른다.
+   - MakerWorld · Printables 는 `bash "<이 스킬 폴더>/scripts/model-search.sh" "<낱말>"` 로 한 번에 찾는다. 좋아요 많은 순으로 사이트 · 번호 · 좋아요 · 제목 · 주소가 나온다.
+     한 곳이 막히면 `BLOCKED <사이트>` 줄을 내고 종료 코드 3 이다 — 나머지 결과는 그대로 쓴다. 모델 페이지 · 파일 내려받기는 셸에서 막혀 크롬으로 한다(`references/product-shape-sources.md`).
    - Thingiverse 그림은 받아지지 않을 때가 많다 — 받은 파일이 그림인지(파일 종류) 확인하고 아니면 목록에서 뺀다.
 1. `references/design-language.md` 와 `references/charlie-design.md` 를 읽는다. 사용자가 다른 스타일을 말하지 않으면 「공통 결정 10가지」(색 하나 · 부품마다 기본 도형 하나 · 긴 직선 + 꺾임 하나 · 또렷한 이음 · 작은 모서리 · 줄 맞춤)로 그린다.
 2. 결합 치수(막대 지름 · 구멍 · 벽 두께)를 먼저 확정한다. 원본과 맞물리면 4 단계 보고에서 잰 값을 쓴다.
@@ -191,6 +208,8 @@ STL 이 확정되면 `/bambu-print-profile` 로 출력 설정을 만든다. 부�
 - `references/charlie-design.md` — Charlie Design 371개 분석. 3D 출력용 굵기(폭 20~40 · 벽 5~8) · 한 윤곽 밀어 올리기 · C 자 집게 · 출력 방향
 - `references/design-language.md` — 기본 디자인 스타일. 제품 사진 33장 분석 · 공통 결정 10가지 · CadQuery 그리는 법 (사진은 `references/design-refs/`)
 - `references/raised-rim.md` — 솟은 테두리를 덧대고 깎아 만드는 법. 칼 단면 둥근 끝 높이 식 · ruled loft 함정 · 단면 실측 (2026-11-23 컵 도킹)
+- `references/product-shape-sources.md` — 제품 모양 찾기 출처별 받는 법 · 셸이 막히는 자리와 크롬으로 받는 법 · 2026-12-11 실측 5 제품
+- `scripts/model-search.sh` — 낱말 하나로 MakerWorld · Printables 모델을 함께 찾아 좋아요 순으로 낸다 (한 곳이 막혀도 나머지는 낸다)
 - `scripts/ensure-cadquery.sh` — CadQuery · matplotlib · numpy-stl 확인 · 설치
 - `scripts/render.py` — STL 을 음영 그림 PNG 로
 - `scripts/fusion-job.sh` — 작업 파일대로 퓨전 추가 기능을 돌리고 걷어 낸다
