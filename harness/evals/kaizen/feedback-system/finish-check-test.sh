@@ -65,6 +65,9 @@ YAML
   (cd "$(dirname "$(dirname "$1")")" && HARNESS_CONTRACT="$1" bash "${HS}/save-feedback.sh" evaluator "$draft" 2>/dev/null)
 }
 run() { bash "${HS}/qa-finish-check.sh" "$@"; }
+ago() {  # ago <초> <파일> — 파일 시각을 그만큼 전으로
+  touch -t "$(date -v-"$1"S '+%Y%m%d%H%M.%S' 2>/dev/null || date -d "$1 seconds ago" '+%Y%m%d%H%M.%S')" "$2"
+}
 
 echo "=== qa-finish-check Test ==="
 
@@ -100,6 +103,23 @@ C=$(new_project p7 "done"); report "$C" "Verdict: APPROVE"
 S=$(save "$C" APPROVE none); cp "$S" "${S%.yaml}-b.yaml"; printf 'evaluation: [깨짐: {{\n' >> "${S%.yaml}-b.yaml"
 expect "정상 피드백 옆에 깨진 피드백" 1 "INVALID feedback_unreadable" run "$C"
 
+# 같은 폴더의 다른 계약 · 다른 스킬 피드백을 이 계약 것으로 세지 않는다 (교차 진단 2026-12-20 이 찾은 빈틈)
+C=$(new_project p8 "done"); report "$C" "Verdict: APPROVE"
+OTHER="${C%demo.md}other.md"; cp "$C" "$OTHER"
+save "$OTHER" APPROVE none >/dev/null
+expect "다른 계약의 피드백만 있음" 1 "MISSING feedback" run "$C"
+S=$(save "$C" APPROVE none); sed -i.bak 's/^skill: qa-evaluator/skill: sprint-contract/' "$S" && rm -f "$S.bak"
+expect "다른 스킬의 피드백만 있음" 1 "MISSING feedback" run "$C"
+
+# 여러 건이면 가장 새 것을 본다 — 두 건의 시각을 맞바꾸면 결과도 바뀌어야 한다
+C=$(new_project p9 "done"); report "$C" "Verdict: APPROVE"
+BAD=$(save "$C" APPROVE none); sed -i.bak 's/^outcome: completed/outcome: success/' "$BAD" && rm -f "$BAD.bak"
+GOOD2=$(save "$C" APPROVE none)
+ago 30 "$BAD"; ago 0 "$GOOD2"
+expect "옛 것은 형식 밖 · 새 것은 정상" 0 "OK feedback" run "$C" --final
+ago 0 "$BAD"; ago 30 "$GOOD2"
+expect "옛 것은 정상 · 새 것은 형식 밖" 1 "INVALID feedback" run "$C" --final
+
 C=$(new_project p4 "done"); report "$C" "Verdict: REJECT"
 expect "거부인데 완료 표시" 1 "INVALID status" run "$C"
 
@@ -121,6 +141,7 @@ mutate() {  # mutate <sed 식> — 통과하는 저장본을 새로 만들어 �
 }
 expect "값 검사 · 고치지 않은 저장본" 0 "PASS" vf "$(mutate 's/^$//')"
 expect "값 검사 · outcome 낱말" 1 "FAIL: outcome 값 [approved]" vf "$(mutate 's/^outcome: completed/outcome: approved/')"
+expect "값 검사 · 스킬 낱말" 1 "FAIL: skill 값 [reviewer]" vf "$(mutate 's/^skill: qa-evaluator/skill: reviewer/')"
 expect "값 검사 · 판정 낱말" 1 "FAIL: evaluation.verdict 값 [PASS]" vf "$(mutate 's/verdict: APPROVE/verdict: PASS/')"
 expect "값 검사 · 교차 진단 낱말" 1 "FAIL: diagnosis.cross_diagnosis_by 값 [parent]" vf "$(mutate 's/cross_diagnosis_by: none/cross_diagnosis_by: parent/')"
 expect "값 검사 · 도달 비율 범위" 1 "FAIL: evaluation.l3_coverage 값 [95]" vf "$(mutate 's/l3_coverage: 1.0/l3_coverage: 95/')"
