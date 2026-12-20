@@ -12,7 +12,7 @@
 #   IGNORED <경로>   — 도구가 다시 만드는 생성물. 세지 않는다 (시험 실행만으로 GeneratedPluginRegistrant 가 바뀐다)
 #   PREV_FAIL=<번호,…>  PREV_PASS=<번호,…>  PREV_NA=<번호,…>   — 직전 리포트 ## Results 절의 판정
 #   MEASURE_INPUTS=<지금 측정 스크립트 지문 | none | ?>   — 계약이 가리키는 .meta/ 아래 .sh · .py 내용 (measure-common.sh)
-#   REUSE=<yes|no> reason=<ok|not-reject|no-head|head-missing|contract-changed|amendments-changed|measure-inputs-changed>
+#   REUSE=<yes|no> reason=<ok|not-reject|no-head|head-missing|contract-changed|amendments-changed|measure-inputs-changed|measure-inputs-unknown>
 # 종료 코드: 인자 오류면 2, 아니면 0 (재사용 불가도 0 — 사유는 REUSE 줄로 낸다).
 
 set -u
@@ -49,7 +49,7 @@ LC_ALL=C awk '
 VERDICT=$(field Verdict); PREV=$(field Evaluated-Head); PREV_AM=$(field Amendments-Sha256)
 PREV_CONTRACT=$(LC_ALL=C awk '/^## Contract Fingerprint/{f=1;next} /^## /{f=0} f && /^- sha256:/{print $3; exit}' "$REPORT")
 if [ -n "$AMEND" ] && [ -f "$AMEND" ]; then NOW_AM=$(sha "$AMEND"); else NOW_AM=none; fi
-# 측정 스크립트 지문 — 직전 리포트에 칸이 없으면(옛 리포트) 견주지 않는다. 공용 측정 파일을 못 읽으면 ? 로 두고 견주지 않는다
+# 측정 스크립트 지문 — 직전 리포트에 칸이 없으면(옛 리포트) 견주지 않는다. 공용 측정 파일을 못 읽으면 ? 로 두고, 직전 리포트에 칸이 있으면 다시 쓰지 않는다(measure-inputs-unknown)
 PREV_MI=$(field Measure-Inputs-Sha256)
 # shellcheck source=/dev/null
 if . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/measure-common.sh" 2>/dev/null; then NOW_MI=$(measure_inputs_digest "$CONTRACT"); else NOW_MI='?'; fi
@@ -60,7 +60,8 @@ elif [ -z "$PREV" ]; then reason=no-head
 elif ! git -C "$REPO" cat-file -e "$PREV^{commit}" 2>/dev/null; then reason=head-missing
 elif [ "$(sha "$CONTRACT")" != "$PREV_CONTRACT" ]; then reason=contract-changed
 elif [ "$NOW_AM" != "${PREV_AM:-none}" ]; then reason=amendments-changed
-elif [ -n "$PREV_MI" ] && [ "$NOW_MI" != '?' ] && [ "$NOW_MI" != "$PREV_MI" ]; then reason=measure-inputs-changed
+elif [ -n "$PREV_MI" ] && [ "$NOW_MI" = '?' ]; then reason=measure-inputs-unknown
+elif [ -n "$PREV_MI" ] && [ "$NOW_MI" != "$PREV_MI" ]; then reason=measure-inputs-changed
 fi
 
 echo "PREV_HEAD=${PREV:-?}"

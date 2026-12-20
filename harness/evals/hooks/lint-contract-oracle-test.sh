@@ -48,6 +48,31 @@ for locale_setting in LC_ALL=C LC_ALL=en_US.UTF-8; do
     "$(found "$locale_setting" '- [ ] 스킬-04: x' "측정: \`grep -c 'yaml.safe_load' scripts/ci-local.sh\` 이 1")"
   check "$loc 경로에만한글" "" \
     "$(found "$locale_setting" '- [ ] 스킬-05: x' "측정: \`grep -c 'abc' 문서/스킬.md\` 이 1")"
+  # 0 이 기대값인 명령 측정에 대조가 없으면 짚는다 — 대조가 있거나, 종료 코드 0 이거나, N/A 면 짚지 않는다
+  check "$loc 대조없는0" "금지-02 (대조-없는-0)" \
+    "$(found "$locale_setting" '- [ ] 금지-02: x' "측정: \`grep -rnE 'unwrap' src | grep -c .\` 가 0")"
+  check "$loc 대조없는0-0건" "금지-03 (대조-없는-0)" \
+    "$(found "$locale_setting" '- [ ] 금지-03: x' "측정: \`git diff a..b | grep -cE 'TODO'\` 0 건")"
+  check "$loc 양성대조있음" "" \
+    "$(found "$locale_setting" '- [ ] 금지-04: x' "측정: \`grep -rnE 'unwrap' src | grep -c .\` 가 0 — 양성 대조: 나쁜 사본에서 1")"
+  check "$loc 알려진답있음" "" \
+    "$(found "$locale_setting" '- [ ] 금지-05: x' "측정: \`grep -rnE 'unwrap' src | grep -c .\` 가 0 — 알려진 답: 사본 2")"
+  check "$loc 종료코드0은아님" "" \
+    "$(found "$locale_setting" '- [ ] 금지-06: x' "측정: \`grep -q 'abc' f.txt\` 의 종료 코드가 0")"
+  check "$loc 에코종료코드" "" \
+    "$(found "$locale_setting" '- [ ] 금지-07: x' "측정: \`git diff --quiet a b -- f; echo \$?\` 가 0")"
+  check "$loc 영이아님" "" \
+    "$(found "$locale_setting" '- [ ] 금지-08: x' "측정: \`grep -c foo a.txt\` 의 결과가 0 이 아니다")"
+  check "$loc 셸비교0" "금지-09 (대조-없는-0)" \
+    "$(found "$locale_setting" '- [ ] 금지-09: x' "측정: \`[ \"\$(grep -c foo a)\" -eq 0 ]\` 가 참")"
+  check "$loc 셸비교종료코드" "" \
+    "$(found "$locale_setting" '- [ ] 금지-10: x' "측정: \`grep -q foo a; [ \$? -eq 0 ]\` 를 실행해 참")"
+  check "$loc 해당없음줄" "" \
+    "$(found "$locale_setting" '- [ ] 진단-01: N/A (명령이 재는 파일 없음)' "측정: \`git diff --name-only a...b | grep -c x\` 이 0")"
+  check "$loc 셸변수0" "" \
+    "$(found "$locale_setting" '- [ ] UI-17: x' "측정: \`n=0; for f in a b; do [ -f \$f ] && n=1; done; find . | grep -c x\` 이 2")"
+  check "$loc 세지않는0" "" \
+    "$(found "$locale_setting" '- [ ] 스킬-09: x' "측정: \`bash m.sh 스킬-09\` 이 hits=0 종료 코드 0")"
   # 앞 조건의 따옴표 든 grep 을 읽은 뒤에도 다음 조건 번호가 비지 않아야 한다
   check "$loc 앞조건따옴표grep" "SC-02 (산문-grep)" \
     "$(found "$locale_setting" '- [ ] SC-01: x' '측정: `grep -c "abc" f.txt` 종료 코드 0' \
