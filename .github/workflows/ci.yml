@@ -273,6 +273,10 @@ jobs:
       - name: QA test batch reuse test (같은 코드면 통과 기록 다시 쓰기)
         run: bash harness/evals/measure/qa-test-batch-reuse-test.sh
 
+      # 계약의 검사 목록을 tig verify 로 한 번에 돌리는 도우미 — 가짜 tig 로 갈래를 잰다 (tig 가 없는 CI 에서도 돈다)
+      - name: Checks run test (검사 목록 한 번에 돌리기 · 지문 어긋남 · tig 없음)
+        run: bash harness/evals/checks-run/test.sh
+
       # superseded 계약이 살아 있는 새 판을 가리키는지 기계로 보는 곳이 없었다(2026-09-28). 레포 계약은 2026-10-09 부터
       # 하네스 저장소(~/Hub/10_Dev/harness-store)에 있어 여기서는 검사기 자체 시험만 돈다
       - name: Superseded check test (가리킴 없음 · 없는 계약 · 사슬)
