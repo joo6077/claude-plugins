@@ -235,6 +235,10 @@ jobs:
       - name: Run feedback save test
         run: bash harness/evals/kaizen/feedback-system/save-test.sh
 
+      # 평가 뒤 마무리(결과 파일 · 완료 표시 · 피드백 저장 · 교차 진단 값)가 됐는지 보는 스크립트와 피드백 값 검사
+      - name: Finish check test (마무리 빠짐 · 형식 밖 피드백 · 교차 진단 대기)
+        run: bash harness/evals/kaizen/feedback-system/finish-check-test.sh
+
       - name: Run feedback aggregation test
         run: |
           if command -v yq &>/dev/null; then

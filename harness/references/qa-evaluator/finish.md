@@ -415,7 +415,14 @@ fi
    - `evaluation.verdict`: 이번 판정 결과
    - `evaluation.conditions_total`: 전체 조건 수
    - `evaluation.conditions_passed`: PASS 조건 수
-   - `evaluation.l3_coverage`: L3 검증 도달 비율
+   - `evaluation.l3_coverage`: L3 검증 도달 비율 (0 과 1 사이 숫자)
+   - `evaluation.conditions_na` · `evaluation.env_gaps` · `evaluation.invalid_evidence`: 통과로 세지 않은 조건 수를
+     사유별로 적는다 — `N/A (사유)` 로 판정한 조건 · `[미검증:ENV]` · `[미검증:INVALID]`. 0 이면 생략해도 된다.
+     **APPROVE 면 `conditions_passed` 와 이 세 수의 합이 `conditions_total` 과 같아야 한다** — Step 9 검증이 이 수를 맞춰 본다.
+     실측(2026-11-08 ~ 12-20 평가자 피드백 720 건): APPROVE 619 건 중 315 건이 통과 수가 전체보다 적었고,
+     그중 296 건은 모자란 까닭을 적은 칸이 없어 무엇을 통과로 안 셌는지 읽을 수 없었다
+   - `outcome`: `completed`(판정을 냈다 — APPROVE · REJECT 모두) · `failed`(평가를 끝내지 못했다) · `blocked`(BLOCKED 판정) 중 하나.
+     `approved` · `success` · `pass` 같은 다른 낱말은 Step 9 에서 거부된다 (같은 720 건 중 56 건이 이 세 낱말 밖이었다)
    - `evaluation.reject_reasons`: REJECT 시 사유 목록
    - `diagnosis.checklist`: Step 6의 결과
    - `diagnosis.cross_diagnosis_by: pending-parent` — **너는 항상 이 값으로 저장한다.**
@@ -453,6 +460,23 @@ fi
 
 1. `verify-feedback.sh` 도 Step 8 과 **동일한 ladder** 로 경로를 해석한다 (`${CLAUDE_PLUGIN_ROOT}/scripts/verify-feedback.sh` → 레포 경로 → 마켓플레이스 탐색)
 2. 해석된 경로로 `bash "$VF" {Step 8에서 출력된 경로}` 실행
-3. PASS → 에이전트 완료
-4. FAIL → 피드백 YAML 수정 후 Step 8부터 재시도
+3. PASS → Step 10 으로 간다
+4. FAIL → `FAIL:` 줄이 가리키는 칸을 고친다. 이미 저장된 파일이면 그 파일을 직접 고치고 2 번만 다시 돌린다
+   (초안은 저장 때 지워진다 — 다시 저장하면 같은 평가의 피드백이 둘이 된다). 검증은 칸이 있는지에 더해 값도 본다 —
+   정해진 낱말(`outcome` · `verdict` · `cross_diagnosis_by`) · 숫자 범위 · APPROVE 의 수 맞춤 · 체크리스트 다섯 칸의 참/거짓
 5. 스크립트 자체가 부재하면 (degraded 경로) 아래 3 개를 직접 확인하고 결과를 보고한다 — 파일 존재 · 크기 0 아님 · 필수 필드 8 종(`schema_version` `skill` `timestamp` `skill_version` `project_hash` `project_name` `outcome` `diagnosis`) 존재. **검증 스크립트 부재를 이유로 완료 선언을 미루지 않는다** — verdict 는 이미 유효하다
+
+### Step 10: 마무리 확인
+
+판정 뒤 할 일(결과 파일 · 통과 시 `status: done` · 피드백 저장)이 실제로 됐는지 스크립트 한 번으로 확인한다.
+스스로 「다 했다」 고 적는 것으로 대신하지 않는다 — 판정만 내고 결과 파일 · 완료 표시 · 피드백 저장을 통째로 건너뛴 평가가 있었고(2026-12-20),
+그때 평가자의 마지막 보고에는 빠졌다는 말이 없었다.
+
+**계약 문서 검토 호출이면 이 절을 하지 않는다.** 검토 호출은 결과 파일도 피드백도 만들지 않으므로 `MISSING report` 가 정상이다 — 그 줄을 없애려고 파일을 만들지 마라.
+
+1. `qa-finish-check.sh` 를 Step 8 과 **동일한 ladder** 로 찾는다 (`${CLAUDE_PLUGIN_ROOT}/scripts/qa-finish-check.sh` → 레포 경로 → 마켓플레이스 탐색)
+2. `bash "$QF" {Step 1-e 에서 고정한 계약 절대경로}` 를 실행한다
+3. `MISSING` · `INVALID` 줄이 있으면(종료 코드 1) 그 줄이 가리키는 단계(Step 5 · 5.5 · 8 · 9)를 마저 하고 2 번을 다시 돌린다
+4. 종료 코드 0 이면 끝 줄(`qa-finish-check: ok=… missing=0 invalid=0 pending=…`)을 마지막 보고에 그대로 옮긴다.
+   `PENDING cross_diagnosis` 줄은 정상이다 — 교차 진단은 부모 몫이고, 부모가 마친 뒤 `--final` 을 붙여 다시 돌린다
+5. 스크립트가 없거나 종료 코드 2 면(확인하지 못함) 그 사실과 출력을 보고에 적고 끝낸다. 확인을 못 했다고 판정을 미루지 않는다 — verdict 는 이미 유효하다

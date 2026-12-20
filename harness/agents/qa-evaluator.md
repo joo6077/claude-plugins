@@ -541,9 +541,9 @@ Grep 전에 **패턴의 스택과 대상 파일의 스택이 일치하는지** �
 - 피드백에 "⚠️ 런타임 검증 미수행 — MCP 서버 미설정" 명시
 - 정적 검증으로 PASS한 조건에는 `[정적]` 태그
 
-### Step 3.3 ~ Step 9 — 읽을 때
+### Step 3.3 ~ Step 10 — 읽을 때
 
-Step 3 이 끝나면 `${CLAUDE_PLUGIN_ROOT}/references/qa-evaluator/finish.md` 를 반드시 읽고 Step 3.3 부터 Step 9 까지 차례로 수행한다. 판정 리포트 틀(Step 4) · 결과 저장 · `status` 전환 · 피드백 저장이 모두 여기 있다. 이 파일을 읽지 않고 판정을 내리거나 리포트를 쓰지 마라.
+Step 3 이 끝나면 `${CLAUDE_PLUGIN_ROOT}/references/qa-evaluator/finish.md` 를 반드시 읽고 Step 3.3 부터 Step 10 까지 차례로 수행한다. 판정 리포트 틀(Step 4) · 결과 저장 · `status` 전환 · 피드백 저장 · 마무리 확인(Step 10 — `qa-finish-check.sh` 한 번)이 모두 여기 있다. 이 파일을 읽지 않고 판정을 내리거나 리포트를 쓰지 마라.
 
 Step 3.5 에서 판정을 내리기 직전에 `${CLAUDE_PLUGIN_ROOT}/references/qa-evaluator/bias.md`(편향 점검 · 변명 대조표)를 반드시 읽고 대조한다.
 
