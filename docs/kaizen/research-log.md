@@ -799,3 +799,60 @@ N/A — 리서치 기반 예방적 개선 (실측 동기는 viseo365 TC-056 의 
 - `flutter-toolkit` · `rust-kit` · `react-kit` · `backend-kit` 의 `plugin.json` 에 `"dependencies": ["perf-kit"]`. 레포 태그 형식(`킷/vX.Y.Z`)이 공식 버전 범위 해석 형식(`이름--v버전`)과 달라 버전 범위는 걸지 않았다
 - 검증: `claude plugin validate` 5 개 플러그인 · 마켓플레이스 통과, 양성 대조로 `dependencies: [123]` · `"perf-kit"`(문자열) 사본이 각각 `Validation failed` · `validate-plugin.py` 15 개 킷 `Exit: 0`
 - 남은 일: 카이젠 오케스트레이터에 perf-kit 단계가 없다 — 이후 `perf-compare` 개선은 수동 카이젠으로 돈다
+
+## 2026-12-20
+
+**트리거:** manual — 사용자 요청 「QA 를 카이젠이 필요하지 않냐」 (대상: `harness/agents/qa-evaluator.md` 의 마무리 단계 · 피드백 검증, 가지 `chore/evaluator-kaizen-1220`)
+**모드:** 피드백 분석 + 리서치 (2026-11-08 ~ 12-20 평가자 피드백 720 건)
+
+### 피드백에서 센 것 (2026-12-20)
+
+- 판정: APPROVE 619(86%) · REJECT 99 · BLOCKED 2. 최근 10 건은 9:1 — 문턱을 낮추는 개선은 하지 않는다
+- 형식 밖 값: `outcome` 56 건 · `l3_coverage` 30 건 · `cross_diagnosis_by` 17 건. 통과인데 통과 수가 전체보다 적은 315 건 중 사유 칸으로 수가 맞는 것은 19 건
+- `cross_diagnosis_by: pending-parent` 로 남은 것 634 건(88%). `repeat_count` · `regression_link` 는 0 건
+- 자기진단 체크리스트가 참인 것 31 건(4%) — `contract_misinterpret` 14 · `evidence_missing` 8 · `l3_unreached` 7 · `perspective_gap` 6
+- 평가자가 남긴 처방 993 개는 대부분 계약 쪽이다(측정 방식 불일치 358 · 판별력 미기재 125 · 검증 경로 미기재 109 · 측정 환경 오염 87 · 범위 미명시 81) — 계약 카이젠 입력으로 넘긴다
+
+<!-- markdownlint-disable-next-line MD024 -->
+### 조사한 소스
+
+Codex 리서치 2 회 — 1 차 `gpt-6-luna`, 재검토 `gpt-6.1-sol` (재검토가 셸 `curl` 로 원문을 다시 가져와 인용을 대조했다).
+
+| # | 제목 | URL | 유형 | 신뢰도 | 결과 |
+| --- | ------ | ----- | ------ | -------- | ------ |
+| 1 | Demystifying evals for AI agents (Anthropic) | <https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents> | 공식 `[dated: 2026-01-09]` | 높음 | 채택 |
+| 2 | Effective harnesses for long-running agents (Anthropic) | <https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents> | 공식 `[dated: 2025-11-26]` | 높음 | 채택 |
+| 3 | Evaluate agent workflows (OpenAI) | <https://developers.openai.com/api/docs/guides/agent-evals> | 공식 | 높음 | 채택 (마무리 확인) · 보류 (증거 다시 쓰기 근거로는 범위가 다름) |
+| 4 | Why SWE-bench Verified no longer measures frontier coding capabilities (OpenAI) | <https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/> | 공식 `[dated: 2026-02-23]` | 높음 | 보류 — 다음 묶음(구현 결함 아닌 거부) 근거 |
+| 5 | Gradle Build Cache | <https://docs.gradle.org/current/userguide/build_cache.html> | 공식 | 높음 | 보류 — 다음 묶음(지난 증거 다시 쓰기 조건) 근거 |
+| 6 | Large Language Models are Inconsistent and Biased Evaluators | <https://arxiv.org/abs/2405.01724> | `[preprint]` `[dated: 2024-05]` | 중간 | 기각 — 요약 평가(SummEval) 대상이라 코드 계약 평가 근거로 부족 |
+
+<!-- markdownlint-disable-next-line MD024 -->
+### 채택한 인사이트
+
+- **마무리는 바깥 상태로 확인:** 원문 "grade what the agent produced" · "deterministic graders where possible" (소스 1), "mark a feature as complete without proper testing" (소스 2) — 평가자가 「다 했다」 고 적는 대신 스크립트가 결과 파일 · 완료 표시 · 피드백 저장을 본다 — 적용 영역: script + agent
+- **통과 수가 전체와 다르다고 바로 오류로 보지 않는다:** 재검토 권장 — 필수 · 해당 없음 구분과 사유를 본다 — 통과 수 + 사유 칸 세 개의 합이 전체와 같은지로 검증 — 적용 영역: script + schema
+- **효과 크기 근거 없음:** 마무리 확인 · 값 검증이 평가 품질을 얼마나 올리는지 잰 공개 실험은 찾지 못했다. 다음 카이젠에서 같은 720 건 기준 수(형식 밖 값 · 교차 진단 대기 비율)를 다시 세어 비교한다
+
+<!-- markdownlint-disable-next-line MD024 -->
+### /insights 마찰 대조
+
+- 「스킬 호출 증거」 (하지 않은 것을 했다고 보고) — 마무리 확인 스크립트의 끝 줄을 평가자 보고에 그대로 옮기게 했다
+- 데이터 풀 파일(`.harness/.meta/kaizen-data-pool.md`)은 없었다 — 이번 세션에서 직접 센 QA 기록(30 일 126 시간 · 1,357 회)을 대신 썼다
+
+<!-- markdownlint-disable-next-line MD024 -->
+### 검증 증거
+
+- 계약 `evaluator-kaizen-1220` (조건 22) — 계약 검토 1 회(지적 6 건 반영) → 구현 평가 1 회차 APPROVE (통과 19 · 해당 없음 3)
+- `bash harness/evals/kaizen/feedback-system/finish-check-test.sh` → `finish-check-test: pass=31 fail=0` (평가 때 26 — 교차 진단 뒤 5 줄 보강)
+- 검사 자리 22 곳을 하나씩 무력화한 사본 → 시험이 22 곳 모두 잡음
+- 교차 진단(부모가 띄움): 판정을 뒤집을 근거 없음. 시험이 못 잡는 변형 5 개를 찾았다(다른 계약의 피드백을 이 계약 것으로 셈 · 다른 스킬의 피드백 · `skill` 낱말 검사 · 여러 건 중 첫 건만 읽음 · `contract_path` 없는 피드백) — 앞의 넷은 시험 5 줄을 더해 잡고, 마지막은 바꿔도 결과가 같아 가를 수 없다
+- 새 값 검사를 실제 기록 720 건에 → 걸림 360 건 (통과 수 맞춤 296 · `outcome` 56 · `l3_coverage` 30 · `cross_diagnosis_by` 17), 따로 센 답과 일치
+- `python3 scripts/run-kaizen-assertions.py` → `Total: 14 passed, 0 failed` · `scripts/validate-plugin.py harness` → `Exit: 0`
+
+### 다음 묶음으로 넘긴 것 (2026-12-20)
+
+- 측정 한 번에 돌리기(검사 목록)를 기본으로 — 평가자가 시험 · 빌드를 기다리는 시간이 평가 시간의 37%
+- 재평가 때 지난 증거 다시 쓰기의 조건 — 같은 커밋만으로는 부족하고 입력(소스 · 시험 · 설정 · 명령 · 도구 판)이 같아야 한다 (소스 5)
+- 평가 전 절차 사전 확인 — 구현 평가 거부 71 건 중 41 건이 구현 결함이 아니었다
+- 계약 카이젠 — 처방 993 개와 계약 검토 거부 분류가 입력

@@ -27,6 +27,17 @@ schema_version: 1
 #   conditions_passed: int
 #   l3_coverage: float (0.0-1.0)
 #   reject_reasons: list[string]
+#   conditions_na: int (선택 · 기본 0)      N/A (사유) 로 판정해 통과로 세지 않은 조건 수
+#   env_gaps: int (선택 · 기본 0)           [미검증:ENV] 조건 수
+#   invalid_evidence: int (선택 · 기본 0)   [미검증:INVALID] 조건 수
+#   verdict 가 APPROVE 면 conditions_passed + conditions_na + env_gaps + invalid_evidence == conditions_total 이어야 한다.
+#   통과 수가 전체보다 적은데 사유 칸이 없으면 무엇을 통과로 안 셌는지 읽을 수 없다 (2026-12-20 신규)
+#
+# 값 검사 — harness/scripts/verify-feedback.sh 가 저장본에서 본다 (2026-12-20 신규. 그 전에는 칸이 있는지만 봤다):
+#   outcome · skill · evaluation.verdict · diagnosis.cross_diagnosis_by 는 위에 적힌 낱말만,
+#   conditions_total · conditions_passed 는 0 이상 정수이고 passed <= total, l3_coverage 는 0 과 1 사이 숫자,
+#   평가자 체크리스트 다섯 칸은 true · false, APPROVE 는 위 수 맞춤.
+#   2026-12-20 전에 저장된 기록은 고치지 않는다 — 집계할 때 형식 밖 값이 섞여 있다고 보고 읽는다
 
 # --- 자기진단 (공통) ---
 # diagnosis:

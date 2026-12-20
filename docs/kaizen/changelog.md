@@ -1,8 +1,31 @@
 ---
 title: Kaizen Changelog
 version: 1.7.0
-last_updated: 2026-09-25
+last_updated: 2026-12-20
 ---
+
+## [2026-12-20] — 평가자 카이젠 — 판정 뒤 마무리 확인 · 피드백 값 검사
+
+### 개요 (2026-12-20 평가자 카이젠)
+
+가지 `chore/evaluator-kaizen-1220`, 계약 `evaluator-kaizen-1220`(조건 22, 1 회차 QA 승인). 2026-11-08 ~ 12-20 평가자 피드백 720 건을 세어 보니
+360 건이 형식 밖 값을 담고 있었고(통과 수가 안 맞는데 사유 없음 296 · 결과 낱말 56 · 도달 비율 30 · 교차 진단 낱말 17), 634 건은 교차 진단이 「부모에게 넘김」 으로 남아 있었다.
+판정만 내고 결과 파일 · 완료 표시 · 피드백 저장을 건너뛴 평가도 있었다. 판정 기준은 건드리지 않고, 판정 뒤 할 일이 실제로 됐는지를 스크립트가 보게 했다.
+
+### 바뀐 것 (2026-12-20 평가자 카이젠)
+
+- `harness/scripts/qa-finish-check.sh` (새 파일) — 계약 하나를 두고 결과 파일 · 판정 줄 · 통과 시 `status: done` · 피드백 저장과 형식 · 교차 진단 값을 한 번에 확인한다.
+  빠졌으면 종료 코드 1, 확인을 못 했으면 2. `--final` 을 붙이면 교차 진단 대기도 빠진 것으로 센다
+- `harness/scripts/verify-feedback.sh` — 칸이 있는지에 더해 값을 본다: 정해진 낱말(`outcome` · `skill` · `verdict` · `cross_diagnosis_by`) · 숫자 범위 ·
+  통과(APPROVE)면 통과 수와 사유 칸 셋의 합이 전체와 같은지 · 체크리스트 다섯 칸의 참/거짓. yaml 모듈이 없어 값을 못 보면 `WARN` 줄로 알린다
+- `harness/references/qa-evaluator/finish.md` — Step 8 에 사유 칸(`conditions_na` · `env_gaps` · `invalid_evidence`)과 `outcome` 낱말, Step 10 「마무리 확인」 신설
+- `harness/skills/sprint/SKILL.md` Step 4.5 — 부모가 교차 진단 뒤 `qa-finish-check.sh … --final` 을 돌린다
+- `harness/references/feedback-schema.yaml` — 사유 칸 셋과 값 규칙을 적었다. 이미 저장된 기록은 고치지 않는다
+- 시험 `harness/evals/kaizen/feedback-system/finish-check-test.sh` (31 줄) 을 CI 의 harness 작업에 더했다
+
+### 다음으로 넘긴 것 (2026-12-20 평가자 카이젠)
+
+측정 한 번에 돌리기를 기본으로 · 재평가 때 지난 증거 다시 쓰기의 조건 · 평가 전 절차 사전 확인 · 계약 카이젠(평가자 처방 993 개가 입력). 근거와 수치는 `research-log.md` 2026-12-20 항목에 있다.
 
 ## [2026-09-24] — 카이젠 사이클 (Phase 1 ~ 17 · Final) — 미검증 네 칸 · 원인 가르기 · 조용한 통과 막기
 
