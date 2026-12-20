@@ -95,9 +95,11 @@ fresh; run "$C" "$R"; eq 12-base없으면범위줄없음 "" "$(line scope)"
 fresh; git -C "$R" mv src/a.txt other/moved.txt; git -C "$R" commit -qm mv; run "$C" "$R" --base "$B"
 want 13-옮긴파일 scope INVALID other/moved.txt
 
-# 5. 범위 목록이 없거나 다른 절에 있음
-fresh; write_contract "$C" "배경"; run "$C" "$R" --base "$B"; want 14-다른절블록 commit SKIP; want 14-범위도건너뜀 scope SKIP
-fresh; echo z >> "$R/src/a.txt"; write_contract "$C" "배경"; run "$C" "$R"; want 15-블록없으면안막음 commit SKIP
+# 5. 범위 목록 — 아예 없으면(옛 계약) 건너뛰고, 표시는 있는데 못 읽으면(다른 절 · 첫 줄 오타) 위반이다
+noblock() { sed -i.bak '/^# sprint-scope$/d' "$1" && rm -f "$1.bak"; }
+fresh; write_contract "$C" "배경"; run "$C" "$R" --base "$B"; want 14-다른절블록 commit INVALID; want 14-범위도위반 scope INVALID; eq 14-종료 1 "$rc"
+fresh; echo z >> "$R/src/a.txt"; noblock "$C"; run "$C" "$R" --base "$B"; want 15-블록없으면안막음 commit SKIP; want 15-범위도건너뜀 scope SKIP
+fresh; sed -i.bak 's/^# sprint-scope$/# sprint_scope/' "$C"; run "$C" "$R"; want 15b-첫줄오타 commit INVALID
 
 # 6. 측정 스크립트
 fresh; rm "$P/.meta/t/measure.sh"; run "$C" "$R"; want 16-스크립트없음 measure_file MISSING .meta/t/measure.sh; eq 16-종료 1 "$rc"
@@ -170,6 +172,14 @@ fresh; mkdir -p "$R/.harness/.meta/t"; cp "$C" "$R/.harness/sprint-contract-t.md
 git -C "$R" add -A; git -C "$R" commit -qm contract; run "$R/.harness/sprint-contract-t.md" "$R" --base "$B"
 want 28-저장소안계약폴더 scope OK; eq 28-종료 0 "$rc"
 
+# 9b. 구간이 비면 통과가 아니다 · 통과면 바뀐 파일 수를 찍는다
+fresh; run "$C" "$R" --base "$(git -C "$R" rev-parse HEAD)"; want 28b-빈구간 scope MISSING n=0; eq 28b-종료 1 "$rc"
+fresh; run "$C" "$R" --base "$B"; want 28c-파일수 scope OK n=1
+
+# 9c. 봉인 시각은 있는데 지문 줄이 없으면 지워진 것이다 (시각도 없으면 옛 계약 — 위 06)
+fresh; sed -i.bak -e '/^conditions_digest:/d' -e 's/^status: active$/status: active\nlocked_at: "2026-12-20 10:00"/' "$C" && rm -f "$C.bak"
+run "$C" "$R"; want 28d-지문줄지움 seal INVALID locked_at; eq 28d-종료 1 "$rc"
+
 # 10. 못 돌림
 run; eq 29-인자없음 "2 USAGE" "$rc $(first 1)"
 fresh; run "$w/none.md" "$R"; eq 30-계약없음 "2 UNREADABLE contract" "$rc $(first 1-2)"
@@ -197,6 +207,12 @@ report "$mi"; eq 36-입력같음 "REUSE=yes reason=ok" "$(reuse)"
 eq 37-지금지문줄 "MEASURE_INPUTS=$mi" "$(bash "$scope" "$P/sprint-feedback-t.md" "$R" "$C" 2>&1 | grep '^MEASURE_INPUTS=')"
 echo 'echo changed' > "$P/.meta/t/measure.sh"; eq 38-측정스크립트바뀜 "REUSE=no reason=measure-inputs-changed" "$(reuse)"
 report ""; eq 39-옛리포트는안견줌 "REUSE=yes reason=ok" "$(reuse)"
+
+# 13. 공용 측정 파일을 못 읽으면 지문을 모른다 — 직전 리포트에 칸이 있으면 다시 쓰지 않는다
+lone=$work/lone; mkdir -p "$lone"; cp "$scope" "$lone/"
+reuse_lone() { bash "$lone/$(basename "$scope")" "$P/sprint-feedback-t.md" "$R" "$C" 2>&1 | grep '^REUSE='; }
+fresh; report 0123456789abcdef; eq 40-지문모름 "REUSE=no reason=measure-inputs-unknown" "$(reuse_lone)"
+report ""; eq 41-지문모름옛리포트 "REUSE=yes reason=ok" "$(reuse_lone)"
 
 echo "qa-precheck-test: pass=$pass fail=$fails"
 [ "$fails" -eq 0 ]

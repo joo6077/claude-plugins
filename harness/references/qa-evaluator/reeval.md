@@ -24,7 +24,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/qa-reeval-scope.sh" <직전 리포트> <구�
 
 커밋이 같다는 것만으로는 증거를 다시 쓸 수 없다 — 결과를 만든 입력(코드 · 계약 · 개정 · 측정 스크립트)이 모두 같아야 한다. 빌드 도구의 결과 재사용도 같은 규칙이다 (<https://docs.gradle.org/current/userguide/build_cache.html>).
 
-범위 스크립트가 `REUSE=no` 를 내면 그 사유를 리포트에 적고 이 파일을 덮은 채 평소대로 전부 잰다.
+범위 스크립트가 `REUSE=no` 를 내면 그 사유를 리포트에 적고 이 파일을 덮은 채 평소대로 전부 잰다. `reason=measure-inputs-unknown` 은 공용 측정 파일을 못 읽어 지금 지문을 모른다는 뜻이다 — 모르는 것을 같다고 치지 않는다.
 
 ## 3. 늘 다시 재는 것
 

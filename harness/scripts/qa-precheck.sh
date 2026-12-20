@@ -57,7 +57,10 @@ say() {  # say <OK|MISSING|INVALID|SKIP> <이름> [설명]
 out=$(verify_seal "$CONTRACT")
 case $out in
   SEAL_OK*) say OK seal ;;
-  SEAL_ABSENT*) say SKIP seal "conditions_digest 없음" ;;
+  SEAL_ABSENT*)
+    # 봉인 시각은 있는데 지문 줄이 없으면 옛 계약이 아니라 지워진 것이다
+    if [ -n "$(fm_get "$CONTRACT" locked_at)" ]; then say INVALID seal "locked_at 은 있는데 conditions_digest 가 없다"
+    else say SKIP seal "conditions_digest 없음"; fi ;;
   *) say INVALID seal "${out#SEAL_BROKEN }" ;;
 esac
 out=$(verify_measurement "$CONTRACT")
@@ -103,7 +106,16 @@ in_scope() {  # in_scope <경로> — 범위 목록 한 줄에라도 맞으면 0
 HREL=""
 case $CDIR in "$TOP"/*) HREL=${CDIR#"$TOP"/}/ ;; esac
 
-if [ -z "$SCOPE" ]; then
+# 블록 표시(첫 줄)는 있는데 못 읽었으면 블록이 없는 옛 계약이 아니라 오타 · 엉뚱한 절이다
+NEAR=$(awk '
+  /^[[:space:]]*(```|~~~)/ { if (fence) fence = 0; else { fence = 1; first = 1 } next }
+  fence && first { first = 0; if (tolower($0) ~ /^#[[:space:]]*sprint[-_ ]?scope/) n++ }
+  END { print n + 0 }' "$CONTRACT")
+
+if [ -z "$SCOPE" ] && [ "$NEAR" -gt 0 ]; then
+  say INVALID commit "범위 블록 표시는 있는데 읽지 못했다 — 절 제목 「## 범위 경계」 · 첫 줄 「# sprint-scope」 · 여는 줄 text 를 확인"
+  [ -n "$BASE" ] && say INVALID scope "범위 블록을 읽지 못했다"
+elif [ -z "$SCOPE" ]; then
   say SKIP commit "범위 목록 블록 없음"
   [ -n "$BASE" ] && say SKIP scope "범위 목록 블록 없음"
 else
@@ -115,12 +127,18 @@ else
   else say MISSING commit "n=$(printf '%s\n' "$dirty" | grep -c .) $(printf '%s\n' "$dirty" | head -5 | tr '\n' ' ')"; fi
 
   if [ -n "$BASE" ]; then
-    outside=$(git -C "$TOP" -c core.quotePath=false diff --no-renames --name-only "$BASE"..HEAD 2>/dev/null | while IFS= read -r p; do
+    ranged=$(git -C "$TOP" -c core.quotePath=false diff --no-renames --name-only "$BASE"..HEAD 2>/dev/null | while IFS= read -r p; do
       [ -n "$p" ] || continue
       [ -n "$HREL" ] && case $p in "$HREL"*) continue ;; esac
+      printf '%s\n' "$p"
+    done)
+    outside=$(printf '%s\n' "$ranged" | while IFS= read -r p; do
+      [ -n "$p" ] || continue
       in_scope "$p" || printf '%s\n' "$p"
     done)
-    if [ -z "$outside" ]; then say OK scope
+    # 구간이 비면 잴 것이 없다 — 통과로 치지 않는다
+    if [ -z "$ranged" ]; then say MISSING scope "n=0 — $BASE..HEAD 에 바뀐 파일이 없다"
+    elif [ -z "$outside" ]; then say OK scope "n=$(printf '%s\n' "$ranged" | grep -c .)"
     else say INVALID scope "outside=$(printf '%s\n' "$outside" | grep -c .) $(printf '%s\n' "$outside" | head -5 | tr '\n' ' ')"; fi
   fi
 fi
