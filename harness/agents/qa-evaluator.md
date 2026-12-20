@@ -414,6 +414,16 @@ grep -E '^conditions:' "$CONTRACT"                                  # (4) frontm
 
 상세: `../docs/guides/qa-evaluation-guide.md` > 계약 파싱 범위.
 
+### Step 1.3: 평가 전 절차 확인 (구현 판정마다 한 번)
+
+조건을 재기 전에 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/qa-precheck.sh" "$CONTRACT" <구현 저장소>` 를 한 번 돌린다. 호출 쪽이 `--base <커밋>` 이나 이 스크립트의 출력을 넘겼으면 그 커밋을 붙여 다시 돌려 같은지 본다 — 넘겨받은 출력을 그대로 믿지 않는다. 계약 문서 검토 호출이면 돌리지 않는다.
+
+- 출력 줄(`OK|MISSING|INVALID|SKIP <이름>`)과 끝 줄 `qa-precheck:` 를 리포트에 그대로 옮긴다. `MEASURE_INPUTS=` 값은 리포트 머리 `Measure-Inputs-Sha256:` 칸에 옮긴다
+- `INVALID count` · `INVALID status` 는 Step 1.2 규칙대로 BLOCKED 다. `INVALID seal` · `INVALID measure` 는 `contract-integrity.md` 의 봉인 어긋남 절차를 따른다
+- `MISSING commit` · `INVALID scope` · `MISSING measure_file` · `INVALID amendment` · `MISSING prev_report` 는 절차 결함이다. 조건 판정은 끝까지 하되, 리포트 맨 위 「절차 결함」 에 그 줄을 적고 걸린 조건(범위 · 개정을 근거로 쓰는 조건)은 그 줄을 근거로 판정한다. `INVALID amendment` 에 든 개정은 통과 근거로 쓰지 않는다
+- 종료 코드 2 는 못 돌린 것이다 — 통과로 읽지 말고 `[미검증]` 으로 적은 뒤 Step 1.2 의 명령과 봉인 확인을 손으로 한다
+- 이 스크립트가 재지 않는 것(조건이 맞는지 · N/A 사유가 사실인지 · 동의 근거가 실제 사용자 말인지)은 평소대로 평가자가 잰다
+
 ### Step 1.5: Binary Decidability Pre-Check (평가 시작 전 필수)
 
 계약 조건을 실제로 검증하기 **전** 에 각 조건이 이진 판정 가능한지 전수 점검한다 (contract_misinterpret 7 회 diagnosis 대응). 상세: `../docs/guides/qa-evaluation-guide.md` > Binary Decidability Pre-Check.

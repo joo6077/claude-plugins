@@ -239,6 +239,10 @@ jobs:
       - name: Finish check test (마무리 빠짐 · 형식 밖 피드백 · 교차 진단 대기)
         run: bash harness/evals/kaizen/feedback-system/finish-check-test.sh
 
+      # 평가자를 띄우기 전 절차 확인(봉인 · 커밋 · 범위 · 개정 동의)과 재평가의 측정 스크립트 전제
+      - name: QA precheck test (평가 전 절차 결함 · 측정 스크립트가 바뀐 재평가)
+        run: bash harness/evals/measure/qa-precheck-test.sh
+
       - name: Run feedback aggregation test
         run: |
           if command -v yq &>/dev/null; then
