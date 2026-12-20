@@ -42,6 +42,21 @@ unpack_rev() {  # unpack_rev <판> <폴더> — 그 판의 파일을 폴더에 �
   git archive "$1" | tar -x -C "$2" || return 2
 }
 
+measure_inputs() {  # measure_inputs <계약 파일> — 계약이 가리키는 .meta/ 아래 측정 스크립트(.sh · .py)를 계약 폴더 기준 경로로 낸다
+  LC_ALL=C grep -oE '(\.harness/)?\.meta/[A-Za-z0-9._/-]+\.(sh|py)' "$1" | sed 's#^\.harness/##' | LC_ALL=C sort -u
+}
+
+measure_inputs_digest() {  # measure_inputs_digest <계약 파일> — 그 스크립트들 내용의 지문 16 자. 가리키는 것이 없으면 none
+  _mc_dir=$(cd "$(dirname "$1")" && pwd -P)
+  _mc_refs=$(measure_inputs "$1")
+  if [ -z "$_mc_refs" ]; then echo none; unset _mc_dir _mc_refs; return 0; fi
+  printf '%s\n' "$_mc_refs" | while IFS= read -r _mc_r; do
+    if [ -f "$_mc_dir/$_mc_r" ]; then printf '%s %s\n' "$_mc_r" "$(sha256_16 < "$_mc_dir/$_mc_r")"
+    else printf '%s missing\n' "$_mc_r"; fi
+  done | sha256_16
+  unset _mc_dir _mc_refs _mc_r
+}
+
 need_fn() {  # need_fn <함수…> — 하나라도 정의돼 있지 않으면 이름을 적고 2
   _mc_rc=0
   for _mc_fn in "$@"; do

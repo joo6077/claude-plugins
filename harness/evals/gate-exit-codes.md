@@ -65,6 +65,8 @@
 | `harness/evals/kaizen/feedback-system/aggregation-test.sh` | 0 · 1 · 2 |
 | `harness/evals/kaizen/feedback-system/save-test.sh` | 0 · 1 · 2 |
 | `harness/evals/kaizen/feedback-system/finish-check-test.sh` | 0 · 1 · 2 |
+| `harness/evals/measure/qa-precheck-test.sh` | 0 · 1 · 2 |
+| `harness/scripts/qa-precheck.sh` | 0 · 1 · 2 |
 | `harness/scripts/qa-finish-check.sh` | 0 · 1 · 2 |
 | `scripts/validate-post-kaizen.py` | 0 · 1 · 2 |
 | `scripts/validate-doc-contracts.py` | 0 · 1 · 2 · 3 |

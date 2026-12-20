@@ -150,6 +150,7 @@ Verdict: {APPROVE | REJECT}
 Iteration: {N}
 Evaluated-Head: {구현 저장소 커밋}   # git -C <구현 저장소> rev-parse HEAD — 다음 회차 재평가가 이 커밋 이후 바뀐 파일을 잰다 (reeval.md)
 Amendments-Sha256: {개정 파일 sha256 | none}   # shasum -a 256 <개정 파일>, 개정 파일이 없으면 none
+Measure-Inputs-Sha256: {측정 스크립트 지문 | none}   # qa-precheck.sh 가 낸 MEASURE_INPUTS= 값을 그대로 옮긴다
 
 ## Contract Fingerprint
 - path: {선택된 계약 절대경로}
