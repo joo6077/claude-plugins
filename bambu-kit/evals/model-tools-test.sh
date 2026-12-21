@@ -3,6 +3,7 @@
 # 퓨전 명령(open · pkill · pgrep)과 python3 는 임시 폴더의 가짜로 바꿔 진짜 퓨전 · 진짜 파이썬 설치를 건드리지 않는다
 # --fusion 을 주면 진짜 퓨전을 한 번 껐다 켜서 옷걸이 원본을 32 mm 로 다시 뽑는다 (계약 bambu-kit-modeling-tools 스크립트-03)
 # 마감 시험(fillet-*)은 fusion-fillet/fillet-job.sh 를 자기 가짜 명령으로 잰다. --fusion 이면 fillet-real 이 진짜 퓨전으로 정육면체를 둥글린다
+# 검색 시험(search-*)은 model-search.sh 를 가짜 curl 로 잰다 (계약 bambu-model-product-shape)
 # 이음매 시험(seam-*)은 seam-check.py 를 CadQuery 로 만든 상자 모양에 돌린다. --fusion 이면 fusion-step · fillet-join-real 도 돈다
 # 종료 코드: 0 통과 · 1 실패 · 2 준비 실패
 set -uo pipefail
@@ -248,6 +249,76 @@ code=$(restart_run "$restart/fail" fillet BAMBU_FUSION_OPEN_GAP=0 BAMBU_FUSION_O
 elapsed=$((SECONDS - started))
 stale=$(grep -c '^launchctl remove application.com.autodesk.fusion360.1.2$' "$restart/fail/calls.log")
 check restart-open-fail "$([ "$code" = 5 ] && [ "$elapsed" -le 10 ] && [ "$stale" -ge 1 ] && echo 1)" "종료 $code, ${elapsed} 초, 죽은 실행 기록 지우기 $stale 번"
+
+# 검색 시험(search-*)은 model-search.sh 를 가짜 curl 로 잰다 — 응답 모양은 2026-12-11 실측을 따른다
+# MakerWorld hits[].id · title · likeCount, Printables data.searchPrints2.items[].id · name · likesCount, 막히면 Cloudflare HTML
+search="$work/search"
+mkdir -p "$search/bin"
+cat > "$search/bin/curl" <<'CURL'
+#!/usr/bin/env bash
+# 가짜 curl — 받은 인자를 기록하고 SEARCH_MW · SEARCH_PR 모드(ok · tab · html)대로 -o 파일에 응답을 쓴다
+echo "$*" >> "$SEARCH_LOG"
+out="" url=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o) out=$2; shift ;;
+    https://*) url=$1 ;;
+  esac
+  shift
+done
+case "$url" in
+  *makerworld.com*) mode=$SEARCH_MW
+    ok='{"hits":[{"id":11,"title":"mw low","likeCount":5},{"id":22,"title":"mw high","likeCount":50}]}'
+    tab='{"hits":[{"id":44,"title":"a\tb\nc","likeCount":7}]}' ;;
+  *) mode=$SEARCH_PR
+    ok='{"data":{"searchPrints2":{"items":[{"id":"33","name":"pr mid","likesCount":20}]}}}'
+    tab=$ok ;;
+esac
+case "$mode" in
+  ok) printf '%s' "$ok" > "$out"; printf 200 ;;
+  tab) printf '%s' "$tab" > "$out"; printf 200 ;;
+  *) printf '<!DOCTYPE html><title>Attention Required! | Cloudflare</title>' > "$out"; printf 403 ;;
+esac
+CURL
+chmod +x "$search/bin/curl"
+
+run_search() {  # run_search <이름> <MakerWorld 모드> <Printables 모드> [낱말] — 결과는 $search/<이름>.{out,err,code,log}
+  local name=$1
+  SEARCH_LOG="$search/$name.log" SEARCH_MW=$2 SEARCH_PR=$3 PATH="$search/bin:$PATH" \
+    bash "$scripts/model-search.sh" "${@:4}" > "$search/$name.out" 2> "$search/$name.err"
+  echo $? > "$search/$name.code"
+}
+
+run_search both ok ok "charging station"
+expected=$(printf 'makerworld\t22\t50\tmw high\thttps://makerworld.com/en/models/22\nprintables\t33\t20\tpr mid\thttps://www.printables.com/model/33\nmakerworld\t11\t5\tmw low\thttps://makerworld.com/en/models/11')
+check search-both "$([ "$(cat "$search/both.code")" = 0 ] && [ "$(cat "$search/both.out")" = "$expected" ] && echo 1)" \
+  "종료 $(cat "$search/both.code"), 출력: $(tr '\t\n' '|;' < "$search/both.out")"
+
+run_search tab tab ok "tab title"
+tab_lines=$(wc -l < "$search/tab.out" | tr -d ' ')
+tab_bad=$(awk -F'\t' 'NF != 5' "$search/tab.out" | wc -l | tr -d ' ')
+check search-tab "$([ "$tab_lines" = 2 ] && [ "$tab_bad" = 0 ] && grep -qF "$(printf 'a b c\t')" "$search/tab.out" && echo 1)" \
+  "줄 $tab_lines (기대 2), 5 칸 아닌 줄 $tab_bad"
+
+pr_url=$(grep -cE 'https://api\.printables\.com/graphql/( |$)' "$search/both.log")
+no_quiet=$(grep -cv -- '-sS' "$search/both.log")
+check search-url "$([ "$pr_url" = 1 ] && [ "$no_quiet" = 0 ] && echo 1)" \
+  "끝 빗금 Printables 호출 $pr_url (기대 1), -sS 없는 호출 $no_quiet"
+
+run_search partial ok html "charging station"
+check search-partial "$([ "$(cat "$search/partial.code")" = 3 ] && [ "$(wc -l < "$search/partial.out" | tr -d ' ')" = 2 ] \
+  && [ "$(grep -c '^BLOCKED printables' "$search/partial.err")" = 1 ] && echo 1)" \
+  "종료 $(cat "$search/partial.code") (기대 3), 출력 $(wc -l < "$search/partial.out" | tr -d ' ') 줄, 오류: $(cat "$search/partial.err")"
+
+run_search none html html "charging station"
+check search-none "$([ "$(cat "$search/none.code")" = 2 ] && [ ! -s "$search/none.out" ] \
+  && [ "$(grep -c '^BLOCKED ' "$search/none.err")" = 2 ] && echo 1)" \
+  "종료 $(cat "$search/none.code") (기대 2), 출력 $(wc -l < "$search/none.out" | tr -d ' ') 줄, BLOCKED $(grep -c '^BLOCKED ' "$search/none.err") 줄"
+
+run_search noarg ok ok
+noarg_calls=$( [ -f "$search/noarg.log" ] && wc -l < "$search/noarg.log" | tr -d ' ' || echo 0)
+check search-noarg "$([ "$(cat "$search/noarg.code")" = 2 ] && [ "$noarg_calls" = 0 ] && grep -q '사용법' "$search/noarg.err" && echo 1)" \
+  "종료 $(cat "$search/noarg.code") (기대 2), curl 호출 $noarg_calls"
 
 if [ "${1:-}" = --fusion ]; then
   crash_dir="$HOME/Library/Logs/DiagnosticReports"
